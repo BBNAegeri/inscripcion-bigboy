@@ -12,6 +12,8 @@
   const download = get('movExport');
   const endpoint = '/rest/v1/contabilidad_movimientos';
   const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date());
+  const reference = document.createElement('div');
+  summary.after(reference);
   let rows = [];
   let generation = 0;
   let movementId;
@@ -57,6 +59,23 @@
     download.disabled = !rows.length;
   }
 
+  async function loadReference(selected, request) {
+    try {
+      const result = await api('/rest/v1/contabilidad_referencias?ejercicio=eq.' + selected);
+      if (request !== generation || !result?.length) return;
+      const { partidas, criterio } = result[0];
+      const total = partidas.reduce((sum, item) => sum + Math.round(item.importe * 100), 0);
+      reference.innerHTML = `<details>
+        <summary>Estimación de gastos de la academia · ${selected} · ${eur(total / 100)}</summary>
+        <p class="note">${escapeHtml(criterio)}</p>
+        <ul>${partidas.map(item => `<li>${escapeHtml(item.concepto)} · ${eur(item.importe)}</li>`).join('')}</ul>
+        <p class="note">Importes de referencia para el cierre. Los movimientos de caja se registran con sus justificantes y fechas de pago.</p>
+      </details>`;
+    } catch (error) {
+      console.warn('No se pudo consultar la estimación de gastos', error);
+    }
+  }
+
   async function load() {
     const request = ++generation;
     const token = accessToken;
@@ -64,6 +83,7 @@
     rows = [];
     body.replaceChildren();
     summary.replaceChildren();
+    reference.replaceChildren();
     download.disabled = true;
     form.hidden = true;
     if (!token) {
@@ -71,6 +91,7 @@
       return;
     }
     status.textContent = 'Cargando movimientos…';
+    void loadReference(selected, request);
     try {
       const result = [];
       let cursor = '';
@@ -177,6 +198,7 @@
     form.hidden = true;
     body.replaceChildren();
     summary.replaceChildren();
+    reference.replaceChildren();
     download.disabled = true;
     status.textContent = 'Inicia sesión para consultar la contabilidad anual.';
   });
