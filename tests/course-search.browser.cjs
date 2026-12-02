@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  try{
-  for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.7.*\.html$/.test(f))){
+  for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|12).*\.html$/.test(f))){
    const page=await browser.newPage();const errors=[],writes=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',route=>{

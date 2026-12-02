@@ -22,18 +22,6 @@ create index futuros_alumnos_owner_created_idx
 
 alter table public.futuros_alumnos enable row level security;
 revoke all on public.futuros_alumnos from public, anon, authenticated;
-grant select on public.futuros_alumnos to authenticated;
-grant insert (id, telefono, nombre, curso, convocatoria, anio, estado, observaciones)
-  on public.futuros_alumnos to authenticated;
-grant update (telefono, nombre, curso, convocatoria, anio, estado, observaciones)
-  on public.futuros_alumnos to authenticated;
-
-create policy futuros_alumnos_read_own on public.futuros_alumnos
-  for select to authenticated using ((select auth.uid()) = owner_id);
-create policy futuros_alumnos_insert_own on public.futuros_alumnos
-  for insert to authenticated with check ((select auth.uid()) = owner_id);
-create policy futuros_alumnos_update_own on public.futuros_alumnos
-  for update to authenticated using ((select auth.uid()) = owner_id)
-  with check ((select auth.uid()) = owner_id);
+-- Browser access is granted only by the follow-up migration, with its private allowlist.
 
 commit;

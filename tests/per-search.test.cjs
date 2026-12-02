@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
-for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.7.*\.html$/.test(f))){
+for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|12).*\.html$/.test(f))){
  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  const render=html.slice(html.indexOf('function renderStudents()'),html.indexOf('\nfunction openLicense()'));
  function fixture(){
@@ -22,7 +22,7 @@ for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.7.*\.
  }
  test(`${file}: search is wired to input, with visible label`,()=>{
   assert.match(html,/<label for="perStudentSearch">Buscar alumno por nombre o apellidos<\/label>/);
-  assert.match(html,/<input id="perStudentSearch"[^>]*oninput="renderStudents\(\)"/);
+  assert.match(html,/<input [^>]*id="perStudentSearch"[^>]*oninput="renderStudents\(\)"/);
  });
  test(`${file}: first character ignores year and call without changing filters`,()=>{
   const f=fixture();const result=f.search('a');

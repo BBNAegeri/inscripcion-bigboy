@@ -28,3 +28,18 @@ main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 #futureList p { margin: 5px 0; white-space: pre-wrap; }
 #futureList a { display: inline-flex; align-items: center; min-height: 44px; color: var(--b); margin-right: 12px; }
 #futureMore, #futureRetry { margin-top: 10px; }
+
+#futureDialog [hidden], #futurosAlumnos [hidden] { display: none; }
+.future-toolbar { flex-wrap: wrap; }
+.future-toolbar h2 { flex: 1 1 180px; margin: 0; font-size: 19px; }
+.future-toolbar select { min-height: 44px; font-size: 16px; }
+.future-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.future-group { border: 1px solid var(--l); border-radius: 10px; padding: 10px; }
+.future-group .btn { text-align: left; }
+.future-group > .btn { width: 100%; margin-bottom: 6px; }
+.future-course-counts, .future-contact-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.future-course-counts > .btn { flex: 1 0 42%; }
+.future-group [aria-pressed="true"] { background: var(--b); color: white; }
+#futureList .future-contact-actions a { margin: 0; white-space: normal; text-decoration: none; }
+#futureList .future-contact-actions a.secondary { color: var(--n); }
+#futureDuplicate { color: var(--o); }

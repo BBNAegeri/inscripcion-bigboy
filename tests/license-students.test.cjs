@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(f => /v4\.7.*\.html$/.test(f))) {
+for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(f => /v4\.(?:7|12).*\.html$/.test(f))) {
   const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
   const source = scripts.join('\n');

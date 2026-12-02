@@ -23,10 +23,21 @@
 <section class="page" id="futurosAlumnos">
   <h1>Futuros alumnos</h1>
   <div class="panel">
+    <div class="head future-toolbar">
+      <h2>Convocatorias</h2>
+      <div class="field"><label for="futurePanelYear">Año</label><select id="futurePanelYear"></select></div>
+      <button class="btn secondary" id="futureRefresh" type="button">Actualizar</button>
+    </div>
     <p id="futureStatus" role="status"></p>
+    <div id="futureCounts" class="future-counts"></div>
+  </div>
+  <div class="panel" id="futureResults">
+    <div class="head future-toolbar">
+      <h2 id="futureListTitle" tabindex="-1">Todos los contactos</h2>
+      <button class="btn secondary" id="futureClear" type="button" hidden>Ver todos</button>
+    </div>
     <div id="futureList"></div>
     <button class="btn secondary" id="futureMore" type="button" hidden>Ver más</button>
-    <button class="btn secondary" id="futureRetry" type="button" hidden>Volver a cargar</button>
   </div>
 </section>
 </main>
@@ -38,12 +49,15 @@
       <div class="field full"><label for="futurePhone">Teléfono *</label><input id="futurePhone" name="telefono" type="tel" autocomplete="tel" maxlength="64" required autofocus/></div>
       <div class="field full"><label for="futureName">Nombre</label><input id="futureName" name="nombre" autocomplete="name" maxlength="160"/></div>
       <div class="field"><label for="futureCourse">Curso</label><select id="futureCourse" name="curso"><option value="">Sin indicar</option></select></div>
+      <div class="field" id="futurePracticeField" hidden><label for="futurePractice">Tipo de práctica</label><select id="futurePractice" name="practica"><option value="">Selecciona un tipo</option></select></div>
       <div class="field"><label for="futureCall">Convocatoria</label><select id="futureCall" name="convocatoria"><option value="">Sin indicar</option></select></div>
       <div class="field"><label for="futureYear">Año</label><select id="futureYear" name="anio"><option value="">Sin indicar</option></select></div>
-      <div class="field"><label for="futureState">Estado</label><select id="futureState" name="estado"><option value="nuevo">Nuevo</option><option value="contactado">Contactado</option><option value="matriculado">Matriculado</option><option value="cerrado">Cerrado</option></select></div>
-      <div class="field full"><label for="futureNotes">Observaciones</label><textarea id="futureNotes" name="observaciones" rows="2" maxlength="2000"></textarea></div>
+      <div class="field full" id="futureDateField" hidden><label for="futureDate">Fecha independiente</label><input id="futureDate" name="fecha_independiente" type="date" min="2020-01-01" max="2100-12-31"/></div>
+      <div class="field"><label for="futureState">Estado</label><select id="futureState" name="estado"></select></div>
+      <div class="field full"><label for="futureNotes">Observaciones</label><textarea id="futureNotes" name="observaciones" rows="2" maxlength="2100"></textarea></div>
     </div>
     <p id="futureError" role="alert" hidden></p>
+    <p id="futureDuplicate" role="alert" hidden></p>
     <div class="actions">
       <button class="btn secondary" id="futureCancel" type="button">Cancelar</button>
       <button class="btn" type="submit">Guardar</button>
