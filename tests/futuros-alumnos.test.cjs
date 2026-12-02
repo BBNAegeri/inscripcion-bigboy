@@ -4,20 +4,23 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { PGlite } = require('@electric-sql/pglite');
 
-const rafael = '10000000-0000-4000-8000-000000000001';
-const pilar = '10000000-0000-4000-8000-000000000002';
+const sharedUser = '10000000-0000-4000-8000-000000000001';
+const oldUser = '10000000-0000-4000-8000-000000000002';
 const other = '10000000-0000-4000-8000-000000000003';
 const legacy = '20000000-0000-4000-8000-000000000001';
 const lead = '20000000-0000-4000-8000-000000000002';
 
-test('CRM migrations preserve legacy data and enforce the schema and shared allowlist', async () => {
+test('CRM migrations preserve legacy data and enforce the schema and single verified UUID', async () => {
   const db = new PGlite();
   const migrate = file => db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations', file), 'utf8'));
   const login = id => db.exec(`set role authenticated; set request.jwt.claim.sub = '${id}'`);
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth;
-      create table auth.users (id uuid primary key);
-      insert into auth.users values ('${rafael}'), ('${pilar}'), ('${other}');
+      create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+      insert into auth.users values
+        ('${sharedUser}', 'bigboynautica@gmail.com', null),
+        ('${oldUser}', 'anterior@example.test', now()),
+        ('${other}', 'otro@example.test', now());
       create function auth.uid() returns uuid language sql stable as $$
         select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
       $$;
@@ -28,16 +31,26 @@ test('CRM migrations preserve legacy data and enforce the schema and shared allo
     await db.exec(`reset role;
       insert into public.futuros_alumnos
         (id, owner_id, telefono, curso, convocatoria, anio, estado, observaciones)
-      values ('${legacy}', '${rafael}', '600123456', 'PER', 'Marzo', 2025, 'nuevo', repeat('a', 2000));`);
+      values ('${legacy}', '${sharedUser}', '600123456', 'PER', 'Marzo', 2025, 'nuevo', repeat('a', 2000));`);
     await migrate('20261202190000_futuros_alumnos_convocatorias.sql');
-    await login(rafael);
+    await login(sharedUser);
     assert.deepEqual((await db.query('select public.futuros_alumnos_acceso() as acceso')).rows, [{ acceso: false }]);
     await db.exec(`reset role;
       insert into crm_private.futuros_alumnos_usuarios (nombre, usuario_id)
-      values ('Rafael', '${rafael}'), ('Pilar', '${pilar}');`);
+      values ('Rafael', '${sharedUser}'), ('Pilar', '${oldUser}');`);
+    const finalMigration = '20261202200000_futuros_alumnos_cuenta_compartida.sql';
+    await assert.rejects(migrate(finalMigration), /no tiene el correo confirmado/);
+    await db.exec(`rollback; update auth.users set email_confirmed_at = now() where id = '${sharedUser}';`);
+    await db.exec(`update auth.users set email = 'BIGBOYNAUTICA@gmail.com' where id = '${other}';`);
+    await assert.rejects(migrate(finalMigration), /más de una cuenta confirmada/);
+    await db.exec(`rollback; update auth.users set email = 'otro@example.test' where id = '${other}';`);
+    await migrate(finalMigration);
+    await assert.rejects(db.query(`insert into crm_private.futuros_alumnos_cuenta (usuario_id) values ('${other}')`), /duplicate key/);
+    await login(oldUser);
+    assert.deepEqual((await db.query('select public.futuros_alumnos_acceso() as acceso')).rows, [{ acceso: false }]);
     await db.exec('set role anon');
     await assert.rejects(db.query('select * from public.futuros_alumnos'), /permission denied/);
-    await login(rafael);
+    await login(sharedUser);
     assert.deepEqual((await db.query('select public.futuros_alumnos_acceso() as acceso')).rows, [{ acceso: true }]);
     const [old] = (await db.query('select * from public.futuros_alumnos')).rows;
     assert.equal(old.estado, 'pendiente');
@@ -68,11 +81,11 @@ test('CRM migrations preserve legacy data and enforce the schema and shared allo
         values ('600123456',${values})`), /check constraint/);
     }
     await assert.rejects(db.query("insert into public.futuros_alumnos (telefono) values ('001234')"), /check constraint/);
-    await assert.rejects(db.query(`update public.futuros_alumnos set owner_id = '${pilar}' where id = '${lead}'`), /permission denied/);
-    await login(pilar);
+    await assert.rejects(db.query(`update public.futuros_alumnos set owner_id = '${oldUser}' where id = '${lead}'`), /permission denied/);
+    await login(sharedUser);
     const [shared] = (await db.query('select * from public.futuros_alumnos where id = $1', [lead])).rows;
     assert.equal(shared.telefono_normalizado, '34600123456');
-    assert.equal(shared.owner_id, rafael);
+    assert.equal(shared.owner_id, sharedUser);
     for (const state of ['pendiente','contactado','confirmado','formulario_enviado','matriculado','descartado']) {
       await db.query('update public.futuros_alumnos set estado = $1 where id = $2', [state, lead]);
     }
@@ -85,12 +98,19 @@ test('CRM migrations preserve legacy data and enforce the schema and shared allo
     assert.equal((await db.query('delete from public.futuros_alumnos returning id')).rows.length, 0);
     assert.equal((await db.query("update public.futuros_alumnos set estado = 'confirmado' returning id")).rows.length, 0);
     await assert.rejects(db.query("insert into public.futuros_alumnos (telefono) values ('600123456')"), /row-level security/);
-    await assert.rejects(db.query('select * from crm_private.futuros_alumnos_usuarios'), /permission denied/);
-    await login(pilar);
+    await assert.rejects(db.query('select * from crm_private.futuros_alumnos_cuenta'), /permission denied/);
+    await login(sharedUser);
     assert.equal((await db.query('delete from public.futuros_alumnos where id = $1 returning id', [lead])).rows.length, 1);
-    await login(rafael);
+    await login(sharedUser);
     assert.equal((await db.query('select id from public.futuros_alumnos where id = $1', [lead])).rows.length, 0);
     assert.ok((await db.query("select id from public.futuros_alumnos where telefono_normalizado = '34600123456'")).rows.length > 1);
+    await db.exec('reset role');
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/rollback/desactivar_futuros_alumnos.sql'), 'utf8'));
+    const rowCount = (await db.query('select id from public.futuros_alumnos')).rows.length;
+    assert.ok(rowCount > 1);
+    await login(sharedUser);
+    assert.equal((await db.query('select id from public.futuros_alumnos')).rows.length, 0);
+    assert.deepEqual((await db.query('select public.futuros_alumnos_acceso() as acceso')).rows, [{ acceso: false }]);
   } finally {
     await db.close();
   }

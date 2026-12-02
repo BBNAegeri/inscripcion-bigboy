@@ -20,7 +20,7 @@ async function openPage(browser, user) {
   await page.addInitScript(id => {
     const payload = btoa(JSON.stringify({ exp: 4102444800, sub: id }));
     localStorage.setItem('bb_supabase_token', 'mock.' + payload + '.test');
-  }, user);
+  }, user === 'tercero' ? 'otro-uuid' : 'uuid-compartido');
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -113,7 +113,7 @@ const waitText = (page, locator, text) => page.locator(locator).getByText(text, 
     assert.equal(writes[0].data.curso, null);
     await pilar.clock.fastForward(16000);
     await count(pilar, 'Sin convocatoria: 1').waitFor();
-    console.log('PASS alta rápida, validación de teléfono y sincronización automática entre cuentas');
+    console.log('PASS alta rápida, validación de teléfono y sincronización automática entre sesiones de la misma cuenta');
 
     await quick(rafael).click();
     await phone.fill('+34 600 123 456');
