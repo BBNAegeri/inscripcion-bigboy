@@ -8,8 +8,7 @@
 <section class="page active" id="inicio"><h1>Panel principal</h1><div class="sub">Academia, cobros y actividad</div>
 <div class="panel" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
   <b>Matrícula online</b>
-  <button class="btn" type="button" id="copyEnrollmentLink">Copiar enlace de matrícula</button>
-  <a id="publicEnrollmentLink" href="https://bbnaegeri.github.io/inscripcion-bigboy/index_supabase.html" target="_blank" rel="noopener">Abrir formulario</a>
+  <button class="btn" type="button" id="copyEnrollmentLink" data-url="https://bbnaegeri.github.io/inscripcion-bigboy/index_supabase.html">Copiar enlace de matrícula</button>
   <span class="small" id="enrollmentLinkStatus" role="status"></span>
 </div>
 <div class="cards"><div class="card">Alumnos registrados<b id="kAlumnos">—</b></div><div class="card">Pendiente de cobro<b id="kPendiente">—</b></div><div class="card">Licencias creadas<b id="kLic">—</b></div><div class="card">Facturación<b id="kFact">—</b></div><div class="card">Inscripciones web nuevas<b id="kWeb">—</b></div></div><div class="panel"><b>v3.1</b><p>Los alumnos nuevos alimentan automáticamente cobros, estadísticas, filtros y contactos. El histórico 2021–2026 se conserva separado cuando procede como dato estimado.</p></div></section>
@@ -128,7 +127,7 @@ async function registerAdmin(){if(loginEmail.value.trim().toLowerCase()!=='bigbo
 function logout(){document.dispatchEvent(new Event('future:logout'));accessToken='';localStorage.removeItem('bb_supabase_token');students=[];licenses=[];accountingLoaded=false;renderAll();syncState.textContent='Base central: sesión cerrada';syncUser.textContent='';logoutBtn.style.display='none';loginDialog.showModal()}
 const copyEnrollmentLink = document.getElementById('copyEnrollmentLink');
 copyEnrollmentLink.addEventListener('click', async () => {
-  const url = document.getElementById('publicEnrollmentLink').href;
+  const url = copyEnrollmentLink.dataset.url;
   const status = document.getElementById('enrollmentLinkStatus');
   status.textContent = '';
   try {
