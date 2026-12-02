@@ -1,0 +1,30 @@
+.future-quick {
+  position: fixed;
+  z-index: 2;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  min-height: 44px;
+  box-shadow: 0 4px 16px #07324a33;
+}
+
+main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+#futureDialog { max-width: 500px; max-height: 90dvh; }
+#futureDialog h2 { margin: 0 0 12px; }
+#futureDialog .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#futureDialog input, #futureDialog select, #futureDialog textarea {
+  min-height: 44px;
+  font-size: 16px;
+}
+#futureDialog .actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 8px 0;
+  margin-top: 6px;
+}
+#futureDialog .btn, #futurosAlumnos .btn { min-height: 44px; }
+#futureError { color: var(--r); }
+#futureList article { border-bottom: 1px solid var(--l); padding: 10px 0; overflow-wrap: anywhere; }
+#futureList p { margin: 5px 0; white-space: pre-wrap; }
+#futureList a { display: inline-flex; align-items: center; min-height: 44px; color: var(--b); margin-right: 12px; }
+#futureMore, #futureRetry { margin-top: 10px; }
