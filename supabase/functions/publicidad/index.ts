@@ -4,8 +4,12 @@ import { courses, renderMail, sender } from '../_shared/publicidad.mjs';
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+// Public OAuth client for the published Bigboy Náutica manager.
+const googleClientId = Deno.env.get('PUBLICIDAD_GOOGLE_CLIENT_ID') ||
+  '106164852294-6urhn97b5vlimaud9752gs2ddi1ldplp.apps.googleusercontent.com';
 const emailPattern = /^[^\s<>,;:"\\@]+@[^\s<>,;:"\\@]+\.[^\s<>,;:"\\@]+$/;
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const testEmail = normalizeEmail(Deno.env.get('PUBLICIDAD_CORREO_PRUEBA') || sender);
 const encode = (value: string) =>
   btoa(Array.from(new TextEncoder().encode(value), (byte) => String.fromCharCode(byte)).join(''));
 const timeout = () => AbortSignal.timeout(12000);
@@ -48,7 +52,7 @@ Deno.serve(async (req) => {
 
     if (config) {
       return new Response(JSON.stringify({
-        clientId: Deno.env.get('PUBLICIDAD_GOOGLE_CLIENT_ID') || '',
+        clientId: googleClientId,
         live: Deno.env.get('PUBLICIDAD_ENVIO_REAL') === 'true',
       }), { headers });
     }
@@ -83,7 +87,7 @@ Deno.serve(async (req) => {
     if (!student?.autorizacion_email || email.length > 254 || !emailPattern.test(email)) {
       return reply(400, 'El alumno necesita un correo válido y autorización de email promocional.');
     }
-    if (test && email !== normalizeEmail(Deno.env.get('PUBLICIDAD_CORREO_PRUEBA') || '')) {
+    if (test && email !== testEmail) {
       return reply(403, 'El alumno debe tener el correo de prueba configurado en Supabase.');
     }
     if (!test && Deno.env.get('PUBLICIDAD_ENVIO_REAL') !== 'true') {
