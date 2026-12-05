@@ -16,6 +16,10 @@ const send = element('Enviar');
 const status = element('Estado');
 const baja = element('Baja');
 const selected = new Set();
+const reviewSelection = element('RevisarSeleccion');
+const studentSelectionCount = element('SeleccionAlumnos');
+const studentRows = document.querySelector('#studentTable tbody');
+const publicityTab = document.querySelector('[data-page="publicidad"]');
 const drafts = new Map();
 const localKey = 'bbn-publicidad-edicion';
 let localDrafts = {};
@@ -81,20 +85,60 @@ function preview() {
   model.getElementById('extra').hidden = !courseCopy.extra;
 }
 
+function studentEmail(student) {
+  return (student.email || '').trim().toLowerCase();
+}
+
+function canReceive(student) {
+  return student.emailPromo && studentEmail(student) && !unsubscribed.has(studentEmail(student));
+}
+
+function toggleStudent(student, checked) {
+  if (checked && test.checked) selected.clear();
+  if (checked) selected.add(String(student.id));
+  else selected.delete(String(student.id));
+  renderRecipients();
+}
+
+function syncStudentSelection() {
+  const count = selected.size;
+  studentSelectionCount.textContent = count + ' seleccionados para publicidad';
+  reviewSelection.disabled = busy || !count;
+  for (const cell of studentRows.querySelectorAll('[data-publicidad-alumno]')) {
+    const student = students[Number(cell.dataset.publicidadAlumno)];
+    if (!student) continue;
+    let input = cell.querySelector('input');
+    if (!input) {
+      input = document.createElement('input');
+      input.type = 'checkbox';
+      input.addEventListener('change', () => toggleStudent(student, input.checked));
+      cell.append(input);
+    }
+    input.setAttribute('aria-label', 'Seleccionar a ' + student.name + ' para publicidad');
+    input.checked = selected.has(String(student.id));
+    const eligible = canReceive(student);
+    input.disabled = busy || !eligible;
+    cell.title = eligible ? '' : 'Necesita correo promocional autorizado y sin baja.';
+  }
+}
+
 function recipients() {
   const term = search.value.trim().toLowerCase();
-  return students.filter((student) => student.emailPromo && student.email.trim() &&
-    (student.name + ' ' + student.email).toLowerCase().includes(term));
+  const matches = students.filter((student) => student.emailPromo && studentEmail(student) &&
+    (selected.has(String(student.id)) || (student.name + ' ' + student.email).toLowerCase().includes(term)));
+  return matches.sort((a, b) => Number(selected.has(String(b.id))) - Number(selected.has(String(a.id))));
 }
 
 function renderRecipients() {
+  const eligibleIds = new Set(students.filter(canReceive).map((student) => String(student.id)));
+  for (const id of selected) if (!eligibleIds.has(id)) selected.delete(id);
   const key = readForm().convocatoria.normalize('NFKC').toLowerCase();
   const states = new Map(deliveries.filter((row) =>
     row.curso === course.value && row.convocatoria_clave === key && row.prueba === test.checked
   ).map((row) => [row.correo, row.estado]));
   list.replaceChildren();
   for (const student of recipients()) {
-    const email = student.email.trim().toLowerCase();
+    const email = studentEmail(student);
     const state = unsubscribed.has(email) ? 'baja' : states.get(email);
     const label = document.createElement('label');
     label.style.display = 'block';
@@ -102,13 +146,8 @@ function renderRecipients() {
     const id = String(student.id);
     input.type = 'checkbox';
     input.checked = selected.has(id);
-    input.disabled = busy || Boolean(state);
-    input.addEventListener('change', () => {
-      if (test.checked) selected.clear();
-      if (input.checked) selected.add(id);
-      else selected.delete(id);
-      renderRecipients();
-    });
+    input.disabled = busy || Boolean(state && !input.checked);
+    input.addEventListener('change', () => toggleStudent(student, input.checked));
     const suffix = { baja: ' · Baja', enviado: ' · Enviado', pendiente: ' · Pendiente de verificar' }[state] || '';
     if (state === 'enviado') label.style.color = 'var(--g)';
     label.append(input, ' ' + student.name + ' · ' + student.email + suffix);
@@ -117,6 +156,7 @@ function renderRecipients() {
   if (!list.childElementCount) list.textContent = 'No hay alumnos con correo autorizado que coincidan.';
   element('Seleccion').textContent = selected.size + ' seleccionados';
   send.disabled = busy || !ready || !selected.size || !googleClientId;
+  syncStudentSelection();
 }
 
 async function refreshHistory() {
@@ -194,7 +234,6 @@ function authorizeGmail() {
 }
 
 function updateMode() {
-  selected.clear();
   send.classList.remove('publicidad-confirmado');
   send.textContent = 'Preparar envío';
   preview();
@@ -228,7 +267,10 @@ form.addEventListener('input', (event) => {
   renderRecipients();
 });
 search.addEventListener('input', renderRecipients);
-test.addEventListener('change', updateMode);
+test.addEventListener('change', () => {
+  if (test.checked && selected.size > 1) selected.clear();
+  updateMode();
+});
 element('Actualizar').addEventListener('click', () => refreshHistory().catch(() => {
   status.textContent = 'No se pudo actualizar el historial.';
 }));
@@ -251,7 +293,7 @@ send.addEventListener('click', async () => {
   if (!form.reportValidity() || busy || !selected.size) return;
   const isTest = test.checked;
   const settings = { curso: course.value, ...readForm() };
-  const targets = students.filter((student) => selected.has(String(student.id)));
+  const targets = students.filter((student) => selected.has(String(student.id)) && canReceive(student));
   if (!targets.length || (isTest && targets.length !== 1)) return;
   const confirmation = isTest
     ? '¿Enviar un correo de prueba a ' + targets[0].email + '?'
@@ -304,7 +346,12 @@ send.addEventListener('click', async () => {
   }
 });
 
-document.querySelector('[data-page="publicidad"]').addEventListener('click', openEditor);
+publicityTab.addEventListener('click', openEditor);
+new MutationObserver(syncStudentSelection).observe(studentRows, { childList: true });
+reviewSelection.addEventListener('click', () => {
+  publicityTab.click();
+  element('').scrollIntoView();
+});
 document.addEventListener('publicidad:alumnos', () => {
   if (element('').classList.contains('active')) renderRecipients();
 });
@@ -318,5 +365,7 @@ document.addEventListener('future:logout', () => {
   list.replaceChildren();
   status.textContent = '';
   send.disabled = true;
+  syncStudentSelection();
 });
 showForm();
+syncStudentSelection();
