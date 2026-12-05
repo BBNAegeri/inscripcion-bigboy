@@ -6,16 +6,25 @@ const style = document.createElement('style');
 style.textContent = designCss.replace('body{', ':host{display:block;');
 model.append(style, element('Plantilla').content.cloneNode(true));
 const modelElement = (id) => model.getElementById('publicidad' + id);
-const form = modelElement('Ajustes');
-const fields = form.elements;
-const course = fields.curso;
-const search = element('Buscar');
+const forms = new Map();
+const selections = new Map();
+const courseNames = { PER: 'PER', PY: courses.PY.name, CY: courses.CY.name };
+const revision = element('Revision');
+for (const [code, title] of Object.entries(courseNames)) {
+  const fragment = element('Formulario').content.cloneNode(true);
+  const form = fragment.querySelector('form');
+  form.dataset.campana = code;
+  form.querySelector('h2').textContent = title;
+  element('Formularios').append(fragment);
+  forms.set(code, form);
+  selections.set(code, new Set());
+}
 const test = element('Prueba');
 const list = element('Alumnos');
 const send = element('Enviar');
 const status = element('Estado');
 const baja = element('Baja');
-const selected = new Set();
+
 const reviewSelection = element('RevisarSeleccion');
 const studentSelectionCount = element('SeleccionAlumnos');
 const studentRows = document.querySelector('#studentTable tbody');
@@ -24,7 +33,8 @@ const drafts = new Map();
 const localKey = 'bbn-publicidad-edicion';
 let localDrafts = {};
 try { localDrafts = JSON.parse(localStorage.getItem(localKey) || '{}') || {}; } catch { }
-let activeCourse = course.value;
+let activeCourse = 'PER';
+const currentSelection = () => selections.get(activeCourse);
 function storeDrafts() {
   try { localStorage.setItem(localKey, JSON.stringify(localDrafts)); } catch { }
 }
@@ -43,7 +53,8 @@ function loadGoogle() {
   document.head.append(gis);
 }
 
-function readForm() {
+function readForm(code = activeCourse) {
+  const fields = forms.get(code).elements;
   return {
     convocatoria: fields.convocatoria.value.trim().replace(/\s+/g, ' '),
     examen: fields.examen.value || null,
@@ -52,20 +63,21 @@ function readForm() {
   };
 }
 
-function showForm() {
-  const values = localDrafts[course.value] || drafts.get(course.value) || {};
+function showForm(code) {
+  const fields = forms.get(code).elements;
+  const values = localDrafts[code] || drafts.get(code) || {};
   fields.convocatoria.value = values.convocatoria ?? 'Abril 2027';
   fields.examen.value = values.examen ?? '';
   fields.inicio.value = values.inicio ?? '';
-  fields.horario.value = values.horario ?? courses[course.value].hours;
-  preview();
+  fields.horario.value = values.horario ?? courses[code].hours;
 }
 
 function preview() {
+  const fields = forms.get(activeCourse).elements;
   const previewSettings = {
     ...readForm(), convocatoria: fields.convocatoria.value, horario: fields.horario.value,
   };
-  const { subject, article } = renderMail(course.value, previewSettings);
+  const { subject, article } = renderMail(activeCourse, previewSettings);
   modelElement('Asunto').textContent = subject;
   const view = modelElement('Vista');
   if (!view.firstChild) {
@@ -76,7 +88,7 @@ function preview() {
     }
     return;
   }
-  const courseCopy = courses[course.value];
+  const courseCopy = courses[activeCourse];
   for (const [id, value] of Object.entries({
     name: courseCopy.name, intro: courseCopy.intro, benefits: courseCopy.benefits,
     extra: courseCopy.extra, date: previewSettings.convocatoria, hoursOut: previewSettings.horario,
@@ -94,6 +106,7 @@ function canReceive(student) {
 }
 
 function toggleStudent(student, checked) {
+  const selected = currentSelection();
   if (checked && test.checked) selected.clear();
   if (checked) selected.add(String(student.id));
   else selected.delete(String(student.id));
@@ -101,8 +114,12 @@ function toggleStudent(student, checked) {
 }
 
 function syncStudentSelection() {
+  const selected = currentSelection();
   const count = selected.size;
-  studentSelectionCount.textContent = count + ' seleccionados para publicidad';
+  studentSelectionCount.textContent = courseNames[activeCourse] + ' · ' + count + ' seleccionados para publicidad';
+  for (const [code, form] of forms) {
+    form.querySelector('[data-publicidad-cuenta]').textContent = selections.get(code).size + ' alumnos seleccionados';
+  }
   reviewSelection.disabled = busy || !count;
   for (const cell of studentRows.querySelectorAll('[data-publicidad-alumno]')) {
     const student = students[Number(cell.dataset.publicidadAlumno)];
@@ -122,22 +139,18 @@ function syncStudentSelection() {
   }
 }
 
-function recipients() {
-  const term = search.value.trim().toLowerCase();
-  const matches = students.filter((student) => student.emailPromo && studentEmail(student) &&
-    (selected.has(String(student.id)) || (student.name + ' ' + student.email).toLowerCase().includes(term)));
-  return matches.sort((a, b) => Number(selected.has(String(b.id))) - Number(selected.has(String(a.id))));
-}
-
 function renderRecipients() {
   const eligibleIds = new Set(students.filter(canReceive).map((student) => String(student.id)));
-  for (const id of selected) if (!eligibleIds.has(id)) selected.delete(id);
+  for (const selection of selections.values()) {
+    for (const id of selection) if (!eligibleIds.has(id)) selection.delete(id);
+  }
+  const selected = currentSelection();
   const key = readForm().convocatoria.normalize('NFKC').toLowerCase();
   const states = new Map(deliveries.filter((row) =>
-    row.curso === course.value && row.convocatoria_clave === key && row.prueba === test.checked
+    row.curso === activeCourse && row.convocatoria_clave === key && row.prueba === test.checked
   ).map((row) => [row.correo, row.estado]));
   list.replaceChildren();
-  for (const student of recipients()) {
+  for (const student of students.filter((entry) => selected.has(String(entry.id)))) {
     const email = studentEmail(student);
     const state = unsubscribed.has(email) ? 'baja' : states.get(email);
     const label = document.createElement('label');
@@ -153,7 +166,7 @@ function renderRecipients() {
     label.append(input, ' ' + student.name + ' · ' + student.email + suffix);
     list.append(label);
   }
-  if (!list.childElementCount) list.textContent = 'No hay alumnos con correo autorizado que coincidan.';
+  if (!list.childElementCount) list.textContent = 'Usa Añadir alumnos para elegir los destinatarios de esta campaña.';
   element('Seleccion').textContent = selected.size + ' seleccionados';
   send.disabled = busy || !ready || !selected.size || !googleClientId;
   syncStudentSelection();
@@ -196,7 +209,9 @@ async function openEditor() {
     if (!config?.live) test.checked = true;
     test.disabled = !config?.live;
     ready = true;
-    showForm();
+    for (const code of forms.keys()) showForm(code);
+    trimTestSelections();
+    preview();
     await refreshHistory();
     status.textContent = googleClientId ? '' : 'Falta configurar la autorización de Gmail.';
   } catch {
@@ -206,11 +221,12 @@ async function openEditor() {
   }
 }
 
-async function saveSettings(settings = { curso: course.value, ...readForm() }) {
+async function saveSettings(settings) {
   if (!settings.convocatoria) throw new Error('Escribe la convocatoria.');
+  const version = localDrafts[settings.curso];
   await api('/rest/v1/publicidad_ajustes?on_conflict=curso', 'POST', settings, 'resolution=merge-duplicates');
   drafts.set(settings.curso, settings);
-  delete localDrafts[settings.curso];
+  if (localDrafts[settings.curso] === version) delete localDrafts[settings.curso];
   storeDrafts();
 }
 
@@ -240,35 +256,56 @@ function updateMode() {
   renderRecipients();
 }
 
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  try {
-    if (!ready) throw new Error('Publicidad aún no está disponible.');
-    await saveSettings();
-    modelElement('Guardado').textContent = 'Fechas y horario guardados.';
-  } catch (error) {
-    modelElement('Guardado').textContent = error.message;
+function trimTestSelections() {
+  if (!test.checked) return;
+  for (const selection of selections.values()) {
+    if (selection.size > 1) selection.clear();
   }
-});
-course.addEventListener('change', () => {
-  activeCourse = course.value;
-  modelElement('Guardado').textContent = '';
-  showForm();
+}
+
+function openCampaign(code) {
+  if (busy) return;
+  activeCourse = code;
+  element('TituloRevision').textContent = 'Revisar campaña · ' + courseNames[code];
+  revision.hidden = false;
   updateMode();
-});
-form.addEventListener('input', (event) => {
-  if (event.target === course) return;
-  localDrafts[activeCourse] = {
-    ...readForm(), convocatoria: fields.convocatoria.value, horario: fields.horario.value,
-  };
-  storeDrafts();
-  modelElement('Guardado').textContent = '';
-  preview();
-  renderRecipients();
-});
-search.addEventListener('input', renderRecipients);
+  revision.scrollIntoView();
+}
+
+for (const [code, form] of forms) {
+  const saved = form.querySelector('[data-publicidad-guardado]');
+  showForm(code);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      if (!ready || busy) throw new Error('Publicidad aún no está disponible.');
+      await saveSettings({ curso: code, ...readForm(code) });
+      saved.textContent = 'Fechas y horario guardados.';
+    } catch (error) {
+      saved.textContent = error.message;
+    }
+  });
+  form.addEventListener('input', () => {
+    localDrafts[code] = {
+      ...readForm(code), convocatoria: form.elements.convocatoria.value, horario: form.elements.horario.value,
+    };
+    storeDrafts();
+    saved.textContent = '';
+    if (code === activeCourse && !revision.hidden) updateMode();
+  });
+  form.querySelector('[data-publicidad-revisar]').addEventListener('click', () => openCampaign(code));
+  form.querySelector('[data-publicidad-anadir]').addEventListener('click', () => {
+    if (busy) return;
+    activeCourse = code;
+    revision.hidden = true;
+    document.querySelector('[data-page="alumnos"]').click();
+    syncStudentSelection();
+    document.getElementById('alumnos').scrollIntoView();
+  });
+}
+
 test.addEventListener('change', () => {
-  if (test.checked && selected.size > 1) selected.clear();
+  trimTestSelections();
   updateMode();
 });
 element('Actualizar').addEventListener('click', () => refreshHistory().catch(() => {
@@ -280,7 +317,6 @@ baja.addEventListener('submit', async (event) => {
   const email = baja.elements.correo.value.trim().toLowerCase();
   try {
     await api('/rest/v1/publicidad_bajas?on_conflict=correo', 'POST', { correo: email }, 'resolution=ignore-duplicates');
-    for (const student of students) if (student.email.trim().toLowerCase() === email) selected.delete(String(student.id));
     baja.reset();
     await refreshHistory();
     status.textContent = 'Baja registrada para ' + email + '.';
@@ -290,9 +326,12 @@ baja.addEventListener('submit', async (event) => {
 });
 
 send.addEventListener('click', async () => {
+  const selected = currentSelection();
+  const form = forms.get(activeCourse);
+  const fields = form.elements;
   if (!form.reportValidity() || busy || !selected.size) return;
   const isTest = test.checked;
-  const settings = { curso: course.value, ...readForm() };
+  const settings = { curso: activeCourse, ...readForm() };
   const targets = students.filter((student) => selected.has(String(student.id)) && canReceive(student));
   if (!targets.length || (isTest && targets.length !== 1)) return;
   const confirmation = isTest
@@ -350,7 +389,7 @@ publicityTab.addEventListener('click', openEditor);
 new MutationObserver(syncStudentSelection).observe(studentRows, { childList: true });
 reviewSelection.addEventListener('click', () => {
   publicityTab.click();
-  element('').scrollIntoView();
+  openCampaign(activeCourse);
 });
 document.addEventListener('publicidad:alumnos', () => {
   if (element('').classList.contains('active')) renderRecipients();
@@ -360,12 +399,14 @@ document.addEventListener('future:logout', () => {
   drafts.clear();
   deliveries = [];
   unsubscribed.clear();
-  selected.clear();
+  for (const selection of selections.values()) selection.clear();
+  activeCourse = 'PER';
+  revision.hidden = true;
   element('Historial').replaceChildren();
   list.replaceChildren();
   status.textContent = '';
   send.disabled = true;
   syncStudentSelection();
 });
-showForm();
+preview();
 syncStudentSelection();
