@@ -8,7 +8,7 @@ for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(f => /v4\.(
   const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
   const source = scripts.join('\n');
-  const handler = source.slice(source.indexOf('async function deleteLicenseStudent('), source.indexOf('function addLicStudent('));
+  const handler = source.slice(source.indexOf('async function deleteLicenseStudent('), source.search(/function (?:assignLicenseToStudent|addLicStudent)\(/));
   const renderer = source.slice(source.indexOf('function renderLicenses()'), source.indexOf('\nfunction fillYears()'));
   function fixture(response = [{ licencia_id: 'license-1', alumno_id: 'student-1' }], confirmed = true) {
     const student = { id: 'student-1', name: 'Alumno de prueba', doc: 'TEST', paid: true };

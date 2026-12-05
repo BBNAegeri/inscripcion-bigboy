@@ -16,7 +16,9 @@ for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|
   const body={innerHTML:''};
   const otherSearchControls=Object.fromEntries(['pnb','py','cy','ln'].flatMap(prefix=>[[prefix+'StudentSearch',{value:''}],[prefix+'StudentSearchWrap',{style:{}}]]));
   const context=vm.createContext({...otherSearchControls,students,studentCourseFilter:'PER',studentYear:{value:'2026'},studentCall:{value:'Marzo'},studentCallWrap:{style:{}},perStudentSearchWrap:{style:{}},perStudentSearch:{value:''},studentSectionTitle:{},studentTable:{querySelector:()=>body},eur:()=>'',practiceCell:()=>''});
-  vm.runInContext(render,context);
+  const pending=html.match(/function pendingLicenseStudents\(\)\{[\s\S]*?\n}/)?.[0]||'';
+  context.licenses=[];
+  vm.runInContext(render+'\n'+pending,context);
   const search=query=>{context.perStudentSearch.value=query;context.renderStudents();return body.innerHTML};
   return {context,students,search,body};
  }
@@ -32,6 +34,10 @@ for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|
   assert.equal(f.context.studentCallWrap.style.display,'none');
   assert.match(f.context.studentSectionTitle.textContent,/Licencias · Búsqueda en todos los años/);
   assert.match(f.body.innerHTML,/onclick="editStudent\(4\)"/);
+  assert.match(f.body.innerHTML,/onclick="assignLicenseToStudent\(4\)"/);
+  f.context.licenses.push({students:[{id:5}]});
+  f.context.renderStudents();
+  assert.doesNotMatch(f.body.innerHTML,/assignLicenseToStudent/);
   assert.equal((f.body.innerHTML.match(/onclick="editStudent/g)||[]).length,1);
  });
  test(`${file}: search is wired to input, with visible label`,()=>{

@@ -117,7 +117,17 @@
 </div>
 </form>
 </dialog>
-<dialog id="addLicStudentDialog"><div class="modal"><h2>Asignar alumno a licencia</h2><p class="sub">Selecciona un alumno pendiente. Sus datos se copiarán automáticamente a esta licencia.</p><div class="grid"><div class="field full"><label>Alumno pendiente</label><select id="lnPendingStudent"></select></div><div class="field full"><div class="note" id="lnPendingPreview"></div></div></div><div class="actions"><button class="btn secondary" onclick="addLicStudentDialog.close()">Cancelar</button><button class="btn" onclick="saveLicenseStudent()">Asignar a esta licencia</button></div></div></dialog>
+<dialog id="addLicStudentDialog" oncancel="if(assignLicenseBtn.disabled)event.preventDefault()">
+<form class="modal" onsubmit="event.preventDefault();saveLicenseStudent()">
+<h2>Asignar alumno a licencia</h2>
+<p id="lnPendingPreview"></p>
+<div class="field"><label for="lnOpenLicense">Licencia abierta</label><select id="lnOpenLicense" required></select></div>
+<div class="actions">
+ <button class="btn secondary" type="button" id="cancelLicenseAssignment" onclick="addLicStudentDialog.close()">Cancelar</button>
+ <button class="btn" type="submit" id="assignLicenseBtn">Asignar a esta licencia</button>
+</div>
+</form>
+</dialog>
 <dialog id="loginDialog"><div class="modal"><h2>Acceso Bigboy Náutica Gestión</h2><p class="sub">Inicia sesión para acceder a la base de datos central desde este dispositivo.</p><div class="grid"><div class="field full"><label>Email</label><input id="loginEmail" type="email" value="bigboynautica@gmail.com"/></div><div class="field full"><label>Contraseña</label><input id="loginPassword" type="password"/></div></div><div class="actions"><button class="btn secondary" onclick="registerAdmin()">Crear acceso la primera vez</button><button class="btn" onclick="login()">Entrar</button></div><div class="note" id="loginMsg" style="margin-top:10px">—</div></div></dialog>
 <script>
 const SUPABASE_URL='https://psqujdaukraggunpqksh.supabase.co';
@@ -246,7 +256,8 @@ function renderStudents(){
  const courseLabel=studentCourseFilter==='LN'?'Licencias':studentCourseFilter;
  const searchScope=hasCalls?'todos los años y convocatorias':'todos los años';
  studentSectionTitle.textContent=searching?courseLabel+' · Búsqueda en '+searchScope+' · '+a.length+' resultados':courseLabel+(studentYear.value!=='all'?' · '+studentYear.value:'')+(hasCalls&&studentCall.value!=='all'?' · '+studentCall.value:'');
- studentTable.querySelector('tbody').innerHTML=a.map(s=>`<tr><td><b>${s.name}</b><br><span class="small">${s.doctype||''} ${s.doc||''}</span></td><td>${eur(s.paid)} / ${eur(s.price)}</td><td>${practiceCell(s,'Motor')}</td><td>${practiceCell(s,'Radio')}</td><td>${practiceCell(s,'Vela')}</td><td>${s.call||'—'} ${s.year||''}</td><td>${s.course}${s.option?'<br><span class="small">'+s.option+'</span>':''}</td><td><button class="btn secondary" onclick="editStudent(${s._i})">Editar</button> <button class="btn danger" onclick="deleteStudent(${s._i})">Eliminar</button></td></tr>`).join('')||(searching?`<tr><td colspan="8">No hay alumnos ${studentCourseFilter==='LN'?'de Licencias':courseLabel} que coincidan con la búsqueda.</td></tr>`:`<tr><td colspan="8">Todavía no hay alumnos en ${courseLabel}${studentYear.value!=='all'?' · '+studentYear.value:''}${hasCalls&&studentCall.value!=='all'?' · '+studentCall.value:''}.</td></tr>`);
+ const pendingIds=new Set(studentCourseFilter==='LN'?pendingLicenseStudents().map(student=>student.id):[]);
+ studentTable.querySelector('tbody').innerHTML=a.map(s=>`<tr><td><b>${s.name}</b><br><span class="small">${s.doctype||''} ${s.doc||''}</span></td><td>${eur(s.paid)} / ${eur(s.price)}</td><td>${practiceCell(s,'Motor')}</td><td>${practiceCell(s,'Radio')}</td><td>${practiceCell(s,'Vela')}</td><td>${s.call||'—'} ${s.year||''}</td><td>${s.course}${s.option?'<br><span class="small">'+s.option+'</span>':''}</td><td>${pendingIds.has(s.id)?`<button class="btn" onclick="assignLicenseToStudent(${s._i})">Asignar licencia</button> `: ''}<button class="btn secondary" onclick="editStudent(${s._i})">Editar</button> <button class="btn danger" onclick="deleteStudent(${s._i})">Eliminar</button></td></tr>`).join('')||(searching?`<tr><td colspan="8">No hay alumnos ${studentCourseFilter==='LN'?'de Licencias':courseLabel} que coincidan con la búsqueda.</td></tr>`:`<tr><td colspan="8">Todavía no hay alumnos en ${courseLabel}${studentYear.value!=='all'?' · '+studentYear.value:''}${hasCalls&&studentCall.value!=='all'?' · '+studentCall.value:''}.</td></tr>`);
 }
 function openLicense(index){
  const license=licenses[index];
@@ -290,21 +301,36 @@ async function deleteLicenseStudent(i,j){
     alert('No se pudo eliminar el alumno de la licencia: '+e.message);
   }
 }
-  function addLicStudent(i){
- addLicStudentDialog.dataset.i=i;
- const pending=pendingLicenseStudents();
- if(!pending.length)return alert('No hay alumnos de Licencia de Navegación pendientes de asignar.');
- lnPendingStudent.innerHTML=pending.map(x=>`<option value="${x.id}">${x.name} · ${x.doc}</option>`).join('');
- const preview=()=>{const a=pending.find(x=>String(x.id)===String(lnPendingStudent.value));lnPendingPreview.innerHTML=a?`<b>${a.name}</b><br>${a.doc}<br>${a.phone||'Sin teléfono'} · ${a.email||'Sin email'}`:''};
- lnPendingStudent.onchange=preview;preview();addLicStudentDialog.showModal();
+function assignLicenseToStudent(index){
+ const student=students[index];
+ if(!pendingLicenseStudents().includes(student))return alert('El alumno ya está asignado o no tiene una inscripción de Licencia de Navegación.');
+ const openLicenses=licenses.filter(license=>!license.finished&&!license.updating);
+ if(!openLicenses.length)return alert('No hay licencias abiertas. Crea o reabre una licencia para asignar al alumno.');
+ addLicStudentDialog.dataset.studentId=student.id;
+ lnPendingPreview.textContent=student.name+' · '+student.doc;
+ lnOpenLicense.innerHTML='<option value="">Selecciona una licencia</option>'+openLicenses.map(license=>{
+  const date=new Date(license.date+'T12:00').toLocaleDateString('es-ES');
+  const label=date+' · '+eur(license.price)+'/alumno'+(license.obs?' · '+license.obs:'');
+  return `<option value="${escapeHtml(license.id)}">${escapeHtml(label)}</option>`;
+ }).join('');
+ addLicStudentDialog.showModal();
 }
 async function saveLicenseStudent(){
- const i=+addLicStudentDialog.dataset.i,l=licenses[i],aid=+lnPendingStudent.value;
- const a=students.find(x=>x.id===aid);if(!l||!a)return alert('Selecciona un alumno.');
+ if(assignLicenseBtn.disabled)return;
+ const student=pendingLicenseStudents().find(s=>String(s.id)===addLicStudentDialog.dataset.studentId);
+ const license=licenses.find(l=>String(l.id)===lnOpenLicense.value&&!l.finished&&!l.updating);
+ if(!student)return alert('El alumno ya no está pendiente de asignar.');
+ if(!license)return alert('Selecciona una licencia abierta.');
+ assignLicenseBtn.disabled=cancelLicenseAssignment.disabled=true;
  try{
-  await api('/rest/v1/licencia_alumnos','POST',{licencia_id:l.id,alumno_id:a.id,pagado:(+a.paid||0)>= (+a.price||125),resena_enviada:false},'return=minimal');
-  addLicStudentDialog.close();await loadStudents();
+  await api('/rest/v1/licencia_alumnos','POST',{
+   licencia_id:license.id,alumno_id:student.id,
+   pagado:(+student.paid||0)>=(+student.price||125),resena_enviada:false
+  },'return=minimal');
+  addLicStudentDialog.close();
+  await loadStudents();
  }catch(e){alert('No se pudo asignar el alumno: '+e.message)}
+ finally{assignLicenseBtn.disabled=cancelLicenseAssignment.disabled=false;}
 }
 async function toggleFinished(i){
   const license=licenses[i];
@@ -331,7 +357,8 @@ function renderWebLn(){
     return `<div style="padding:8px 0;border-bottom:1px solid var(--l);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
       <div><b>${escapeHtml(s.name)}</b> · ${escapeHtml(s.doc)} · ${escapeHtml(s.phone)} · ${escapeHtml(s.email)}
         <span class="badge orange">Pendiente de asignar fecha</span></div>
-      <div><button class="btn secondary" onclick="editStudent(${i})">Editar</button>
+      <div><button class="btn" onclick="assignLicenseToStudent(${i})">Asignar licencia</button>
+        <button class="btn secondary" onclick="editStudent(${i})">Editar</button>
         <button class="btn danger" onclick="deleteStudent(${i})">Borrar</button></div>
     </div>`;
   }).join('')||'No hay inscripciones pendientes.';
@@ -406,7 +433,7 @@ function renderLicenses(){
   const date=new Date(l.date+'T12:00').toLocaleDateString('es-ES');
   const count=l.students.length;
   const heading=`<b>Licencia ${date}</b> · ${count} ${count===1?'alumno':'alumnos'}`;
-  const content=`<div class="lic-title"><div>${heading} · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="openLicense(${i})">Editar licencia</button> <button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn secondary" onclick="addLicStudent(${i})">+ Alumno</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table>`;
+  const content=`<div class="lic-title"><div>${heading} · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="openLicense(${i})">Editar licencia</button> <button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table>`;
   if(!l.finished)return `<div class="panel">${content}</div>`;
   const id=encodeURIComponent(l.id);
   return `<details class="panel" data-license-id="${id}"${expanded.has(id)?' open':''}>
