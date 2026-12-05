@@ -1,0 +1,4 @@
+project_id = "inscripcion-bigboy"
+
+[functions.publicidad]
+verify_jwt = false
