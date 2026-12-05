@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|12).*\.html$/.test(f))){
  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
- const render=html.slice(html.indexOf('function renderStudents()'),html.indexOf('\nfunction openLicense()'));
+ const render=html.slice(html.indexOf('function renderStudents()'),html.indexOf('\nfunction openLicense('));
  function fixture(){
   const students=[
    {id:1,name:'José García López',course:'PER',year:2026,call:'Marzo'},

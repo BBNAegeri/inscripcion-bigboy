@@ -103,7 +103,20 @@
 <div class="coursebox" id="pyBox"><b>Modalidad PY</b><select id="pyOption" onchange="setCoursePrice('PY')"><option value="">— Seleccionar —</option><option value="1070">PY completo — 1.070 €</option><option value="380">PY teoría — 380 €</option><option value="690">Prácticas PY — 690 €</option></select><div class="price" id="pyText">0 €</div></div>
 <div class="coursebox" id="cyBox"><b>Modalidad CY</b><select id="cyOption" onchange="setCoursePrice('CY')"><option value="">— Seleccionar —</option><option value="1120">CY completo — 1.120 €</option><option value="430">Teoría CY — 430 €</option><option value="690">Prácticas CY — 690 €</option></select><div class="price" id="cyText">0 €</div></div>
 <div class="field"><label>Precio (€)</label><input id="price" type="number"/></div><div class="field"><label>Cobrado (€)</label><input id="paid" type="number"/></div><div class="field full"><label class="check"><input id="paidFull" onchange="paid.value=this.checked?(+price.value||0):0" type="checkbox"/> Pagado completamente</label></div><div class="field"><label class="check"><input id="emailPromo" type="checkbox"/> Email promocional autorizado</label></div><div class="field"><label class="check"><input id="waPromo" type="checkbox"/> WhatsApp promocional autorizado</label></div><div class="field full"><label>Observaciones</label><textarea id="obs" rows="4"></textarea></div></div><div class="actions"><button class="btn secondary" onclick="studentDialog.close()">Cancelar</button><button class="btn" id="studentSave" onclick="saveStudent()">Guardar matrícula</button></div></div></dialog>
-<dialog id="licenseDialog"><div class="modal"><h2>Nueva Licencia de Navegación</h2><div class="grid"><div class="field"><label>Fecha</label><input id="licDate" type="date"/></div><div class="field"><label>Precio por alumno (€)</label><input id="licPrice" type="number" value="125"/></div><div class="field full"><label>Observaciones</label><textarea id="licObs" rows="2"></textarea></div></div><div class="actions"><button class="btn secondary" onclick="licenseDialog.close()">Cancelar</button><button class="btn" onclick="createLicense()">Crear licencia</button></div></div></dialog>
+<dialog id="licenseDialog" oncancel="if(licenseSaveBtn.disabled)event.preventDefault()">
+<form class="modal" onsubmit="event.preventDefault();saveLicense()">
+<h2 id="licenseDialogTitle">Nueva Licencia de Navegación</h2>
+<div class="grid">
+ <div class="field"><label for="licDate">Fecha</label><input id="licDate" type="date" required/></div>
+ <div class="field"><label for="licPrice">Precio por alumno (€)</label><input id="licPrice" type="number" min="0" step="0.01" value="125" required/></div>
+ <div class="field full" id="licenseObsField"><label for="licObs">Observaciones</label><textarea id="licObs" rows="2"></textarea></div>
+</div>
+<div class="actions">
+ <button class="btn secondary" type="button" id="licenseCancelBtn" onclick="licenseDialog.close()">Cancelar</button>
+ <button class="btn" type="submit" id="licenseSaveBtn">Crear licencia</button>
+</div>
+</form>
+</dialog>
 <dialog id="addLicStudentDialog"><div class="modal"><h2>Asignar alumno a licencia</h2><p class="sub">Selecciona un alumno pendiente. Sus datos se copiarán automáticamente a esta licencia.</p><div class="grid"><div class="field full"><label>Alumno pendiente</label><select id="lnPendingStudent"></select></div><div class="field full"><div class="note" id="lnPendingPreview"></div></div></div><div class="actions"><button class="btn secondary" onclick="addLicStudentDialog.close()">Cancelar</button><button class="btn" onclick="saveLicenseStudent()">Asignar a esta licencia</button></div></div></dialog>
 <dialog id="loginDialog"><div class="modal"><h2>Acceso Bigboy Náutica Gestión</h2><p class="sub">Inicia sesión para acceder a la base de datos central desde este dispositivo.</p><div class="grid"><div class="field full"><label>Email</label><input id="loginEmail" type="email" value="bigboynautica@gmail.com"/></div><div class="field full"><label>Contraseña</label><input id="loginPassword" type="password"/></div></div><div class="actions"><button class="btn secondary" onclick="registerAdmin()">Crear acceso la primera vez</button><button class="btn" onclick="login()">Entrar</button></div><div class="note" id="loginMsg" style="margin-top:10px">—</div></div></dialog>
 <script>
@@ -142,7 +155,7 @@ function mapStudent(r){return {id:r.id,name:r.nombre,doctype:r.tipo_documento||'
 async function loadStudents(){syncState.textContent='Base central: sincronizando…';try{const rows=await api('/rest/v1/alumnos?select=*&activo=eq.true&order=created_at.desc');students=(rows||[]).map(mapStudent);accountingLoaded=true}catch(e){console.error('alumnos',e);syncState.textContent='Error cargando alumnos';return}try{practices=await api('/rest/v1/practicas?select=*&order=fecha.asc')||[]}catch(e){console.warn('practicas',e);practices=[]}try{practiceConfig=await api('/rest/v1/practicas_config?select=*&activo=eq.true&order=orden.asc')||[]}catch(e){console.warn('practicas_config',e);practiceConfig=[]}try{
  const lr=await api('/rest/v1/licencias_navegacion?select=*&order=fecha.desc')||[];
  const links=await api('/rest/v1/licencia_alumnos?select=*&order=id.asc')||[];
- licenses=lr.map(x=>({id:x.id,date:x.fecha,price:+x.precio||125,obs:x.observaciones||'',finished:!!x.finalizada,printed:!!x.licencias_impresas,
+ licenses=lr.map(x=>({id:x.id,date:x.fecha,price:x.precio==null?125:+x.precio,obs:x.observaciones||'',finished:!!x.finalizada,printed:!!x.licencias_impresas,
  students:links.filter(z=>z.licencia_id===x.id).map(z=>{const a=students.find(st=>st.id===z.alumno_id);return a?{id:a.id,name:a.name,doc:a.doc,phone:a.phone,email:a.email,paid:!!z.pagado,reviewSent:!!z.resena_enviada,waPromo:a.waPromo,emailPromo:a.emailPromo}:null}).filter(Boolean)}));
 }catch(e){console.warn('licencias',e);licenses=[]}syncState.textContent='Base central: sincronizada ✓';logoutBtn.style.display='inline-block';renderAll()}
 
@@ -235,7 +248,35 @@ function renderStudents(){
  studentSectionTitle.textContent=searching?courseLabel+' · Búsqueda en '+searchScope+' · '+a.length+' resultados':courseLabel+(studentYear.value!=='all'?' · '+studentYear.value:'')+(hasCalls&&studentCall.value!=='all'?' · '+studentCall.value:'');
  studentTable.querySelector('tbody').innerHTML=a.map(s=>`<tr><td><b>${s.name}</b><br><span class="small">${s.doctype||''} ${s.doc||''}</span></td><td>${eur(s.paid)} / ${eur(s.price)}</td><td>${practiceCell(s,'Motor')}</td><td>${practiceCell(s,'Radio')}</td><td>${practiceCell(s,'Vela')}</td><td>${s.call||'—'} ${s.year||''}</td><td>${s.course}${s.option?'<br><span class="small">'+s.option+'</span>':''}</td><td><button class="btn secondary" onclick="editStudent(${s._i})">Editar</button> <button class="btn danger" onclick="deleteStudent(${s._i})">Eliminar</button></td></tr>`).join('')||(searching?`<tr><td colspan="8">No hay alumnos ${studentCourseFilter==='LN'?'de Licencias':courseLabel} que coincidan con la búsqueda.</td></tr>`:`<tr><td colspan="8">Todavía no hay alumnos en ${courseLabel}${studentYear.value!=='all'?' · '+studentYear.value:''}${hasCalls&&studentCall.value!=='all'?' · '+studentCall.value:''}.</td></tr>`);
 }
-function openLicense(){licDate.value=new Date().toISOString().slice(0,10);licPrice.value=125;licObs.value='';licenseDialog.showModal()}async function createLicense(){if(!licDate.value)return alert('Indica la fecha');try{await api('/rest/v1/licencias_navegacion','POST',{fecha:licDate.value,precio:+licPrice.value||125,observaciones:licObs.value.trim(),finalizada:false},'return=minimal');licenseDialog.close();await loadStudents()}catch(e){alert('No se pudo crear la licencia: '+e.message)}}
+function openLicense(index){
+ const license=licenses[index];
+ if(index!==undefined&&!license)return alert('Actualiza la lista de licencias.');
+ licenseDialog.dataset.licenseId=license?.id??'';
+ licenseDialogTitle.textContent=license?'Editar licencia':'Nueva Licencia de Navegación';
+ licenseSaveBtn.textContent=license?'Guardar cambios':'Crear licencia';
+ licDate.value=license?.date??new Date().toISOString().slice(0,10);
+ licPrice.value=license?.price??125;
+ licObs.value='';
+ licenseObsField.style.display=license?'none':'';
+ licenseDialog.showModal();
+}
+async function saveLicense(){
+ if(licenseSaveBtn.disabled)return;
+ const id=licenseDialog.dataset.licenseId;
+ const fields={fecha:licDate.value,precio:licPrice.valueAsNumber};
+ licenseSaveBtn.disabled=licenseCancelBtn.disabled=true;
+ try{
+  if(id){
+   const rows=await api('/rest/v1/licencias_navegacion?id=eq.'+encodeURIComponent(id),'PATCH',fields,'return=representation');
+   if(!rows?.length)throw new Error('No se actualizó la licencia. Comprueba los permisos.');
+  }else{
+   await api('/rest/v1/licencias_navegacion','POST',{...fields,observaciones:licObs.value.trim(),finalizada:false},'return=minimal');
+  }
+  licenseDialog.close();
+  await loadStudents();
+ }catch(e){alert((id?'No se pudo editar la licencia: ':'No se pudo crear la licencia: ')+e.message)}
+ finally{licenseSaveBtn.disabled=licenseCancelBtn.disabled=false;}
+}
 async function deleteLicenseStudent(i,j){
   const license=licenses[i], student=license?.students[j];
   if(license?.id==null || student?.id==null)return alert('No se pudo identificar al alumno o la licencia. Actualiza la pantalla.');
@@ -365,7 +406,7 @@ function renderLicenses(){
   const date=new Date(l.date+'T12:00').toLocaleDateString('es-ES');
   const count=l.students.length;
   const heading=`<b>Licencia ${date}</b> · ${count} ${count===1?'alumno':'alumnos'}`;
-  const content=`<div class="lic-title"><div>${heading} · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn secondary" onclick="addLicStudent(${i})">+ Alumno</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table>`;
+  const content=`<div class="lic-title"><div>${heading} · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="openLicense(${i})">Editar licencia</button> <button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn secondary" onclick="addLicStudent(${i})">+ Alumno</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table>`;
   if(!l.finished)return `<div class="panel">${content}</div>`;
   const id=encodeURIComponent(l.id);
   return `<details class="panel" data-license-id="${id}"${expanded.has(id)?' open':''}>
