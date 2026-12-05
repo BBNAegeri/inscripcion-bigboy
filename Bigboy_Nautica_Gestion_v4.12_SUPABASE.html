@@ -356,7 +356,21 @@ async function generateLicenseWord(i,boat){
  }catch(e){alert('No se pudo generar el Word: '+e.message);}
 }
 function printLicenses(i){chooseBoatAndPrint(i);}
-function renderLicenses(){licenseList.innerHTML=licenses.map((l,i)=>`<div class="panel"><div class="lic-title"><div><b>Licencia ${new Date(l.date+'T12:00').toLocaleDateString('es-ES')}</b> · ${l.students.length} alumnos · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn secondary" onclick="addLicStudent(${i})">+ Alumno</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table></div>`).join('')||'<div class="panel">Todavía no hay Licencias creadas.</div>'}
+function renderLicenses(){
+ const expanded=new Set(Array.from(licenseList.querySelectorAll('details[data-license-id][open]'),item=>item.dataset.licenseId));
+ licenseList.innerHTML=licenses.map((l,i)=>{
+  const date=new Date(l.date+'T12:00').toLocaleDateString('es-ES');
+  const count=l.students.length;
+  const heading=`<b>Licencia ${date}</b> · ${count} ${count===1?'alumno':'alumnos'}`;
+  const content=`<div class="lic-title"><div>${heading} · ${eur(l.price)}/alumno<br><span class="small">${l.finished?'Finalizada':'Abierta'} ${l.obs?'· '+l.obs:''}</span></div><div><button class="btn secondary" onclick="printLicenses(${i})">Imprimir licencias</button> <button class="btn secondary" onclick="addLicStudent(${i})">+ Alumno</button> <button class="btn ${l.finished?'secondary':''}" onclick="toggleFinished(${i})" ${l.updating?'disabled':''}>${l.finished?'Reabrir':'Finalizar'}</button></div></div><table><tr><th>Alumno</th><th>Teléfono</th><th>Pago</th><th>Reseña</th><th>Acciones</th></tr>${l.students.map((s,j)=>`<tr><td>${s.name}<br><span class="small">${s.doc}</span></td><td>${s.phone||'—'}</td><td>${s.paid?'<span class="badge green">Pagado</span>':'<span class="badge orange">Pendiente</span>'}</td><td>${s.reviewSent?'<span class="badge green">Solicitada ✓</span>':l.finished?`<button class="btn secondary" onclick="sendReview(${i},${j})">Enviar WhatsApp reseña</button>`:'Finaliza la licencia primero'}</td><td><button class="btn secondary" onclick="editStudent(${students.findIndex(a=>a.id===s.id)})">Editar</button> <button class="btn danger" onclick="deleteLicenseStudent(${i},${j})">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5">Añade los alumnos de esta licencia.</td></tr>'}</table>`;
+  if(!l.finished)return `<div class="panel">${content}</div>`;
+  const id=encodeURIComponent(l.id);
+  return `<details class="panel" data-license-id="${id}"${expanded.has(id)?' open':''}>
+   <summary style="cursor:pointer">${heading}</summary>
+   <div style="margin-top:12px">${content}</div>
+  </details>`;
+ }).join('')||'<div class="panel">Todavía no hay Licencias creadas.</div>';
+}
 function fillYears(){
   [accYear,cYear].forEach(sel=>{
     const years=[...students.map(s=>s.year),...historic.map(h=>h.y)];

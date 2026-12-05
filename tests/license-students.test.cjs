@@ -16,7 +16,7 @@ for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(f => /v4\.(
     const calls = [], alerts = [], confirmations = [];
     const context = vm.createContext({
       licenses: [license, { ...license, id: 'license-2', students: [student] }],
-      students: [student], licenseList: { innerHTML: '' }, eur: n => `${n} €`,
+      students: [student], licenseList: { innerHTML: '', querySelectorAll: () => [] }, eur: n => `${n} €`,
       confirm: text => { confirmations.push(text); return confirmed; },
       alert: text => alerts.push(text),
       api: async (...args) => { calls.push(args); if (response instanceof Error) throw response; return response; },
@@ -75,6 +75,13 @@ for (const file of fs.readdirSync(path.join(__dirname, '..')).filter(f => /v4\.(
       assert.match(html, /onclick="deleteLicenseStudent\(0,0\)">Eliminar/);
       assert.match(html, /<th>Acciones<\/th>/);
       for (const m of html.matchAll(/onclick="([^"]*)"/g)) new vm.Script(m[1]);
+    }
+    if (file.includes('v4.12')) {
+      assert.match(f.context.licenseList.innerHTML, /<details class="panel" data-license-id="license-1">\s*<summary[^>]*><b>Licencia 18\/10\/2026<\/b> · 1 alumno<\/summary>/);
+      f.context.licenseList.querySelectorAll = () => [{ dataset: { licenseId: 'license-1' } }];
+      f.context.renderLicenses();
+      assert.match(f.context.licenseList.innerHTML, /data-license-id="license-1" open>/);
+      assert.doesNotMatch(f.context.licenseList.innerHTML, /data-license-id="license-2"/);
     }
     f.context.licenses = [];
     f.context.renderLicenses();
