@@ -1,4 +1,4 @@
-import { courses, designCss, formatDate, renderMail, sender } from './supabase/functions/_shared/publicidad.mjs?v=20261205-3';
+import { courses, designCss, formatDate, professionalHeading, renderMail, sender } from './supabase/functions/_shared/publicidad.mjs?v=20261205-4';
 
 const element = (id) => document.getElementById('publicidad' + id);
 const model = element('Modelo').attachShadow({ mode: 'open' });
@@ -15,6 +15,8 @@ for (const [code, title] of Object.entries(courseNames)) {
   const form = fragment.querySelector('form');
   form.dataset.campana = code;
   form.querySelector('h2').textContent = title;
+  form.querySelector('[data-publicidad-lema]').textContent = professionalHeading;
+  form.querySelector('[data-publicidad-salida]').textContent = courses[code].professional;
   element('Formularios').append(fragment);
   forms.set(code, form);
   selections.set(code, new Set());
@@ -91,7 +93,7 @@ function preview() {
   const courseCopy = courses[activeCourse];
   for (const [id, value] of Object.entries({
     name: courseCopy.name, intro: courseCopy.intro, benefits: courseCopy.benefits,
-    extra: courseCopy.extra, date: previewSettings.convocatoria, hoursOut: previewSettings.horario,
+    extra: courseCopy.extra, professional: courseCopy.professional, date: previewSettings.convocatoria, hoursOut: previewSettings.horario,
     startOut: formatDate(previewSettings.inicio), examOut: formatDate(previewSettings.examen),
   })) model.getElementById(id).textContent = value;
   model.getElementById('extra').hidden = !courseCopy.extra;
