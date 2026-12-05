@@ -14,12 +14,26 @@ for(const file of fs.readdirSync(path.join(__dirname,'..')).filter(f=>/v4\.(?:7|
    {id:4,name:'José García López',course:'PY',year:2026,call:'Marzo'}
   ];
   const body={innerHTML:''};
-  const otherSearchControls=Object.fromEntries(['pnb','py','cy'].flatMap(prefix=>[[prefix+'StudentSearch',{value:''}],[prefix+'StudentSearchWrap',{style:{}}]]));
+  const otherSearchControls=Object.fromEntries(['pnb','py','cy','ln'].flatMap(prefix=>[[prefix+'StudentSearch',{value:''}],[prefix+'StudentSearchWrap',{style:{}}]]));
   const context=vm.createContext({...otherSearchControls,students,studentCourseFilter:'PER',studentYear:{value:'2026'},studentCall:{value:'Marzo'},studentCallWrap:{style:{}},perStudentSearchWrap:{style:{}},perStudentSearch:{value:''},studentSectionTitle:{},studentTable:{querySelector:()=>body},eur:()=>'',practiceCell:()=>''});
   vm.runInContext(render,context);
   const search=query=>{context.perStudentSearch.value=query;context.renderStudents();return body.innerHTML};
   return {context,students,search,body};
  }
+ if(file.includes('v4.12'))test('Licencias opens the correct enrollment from a search across years',()=>{
+  const f=fixture();
+  f.students.push({id:5,name:'María Álvarez Roca',course:'LN',year:2025});
+  f.context.studentCourseFilter='LN';
+  f.context.lnStudentSearch.value='roca alvarez';
+  f.context.renderStudents();
+  assert.match(html,/data-course="LN">Licencias<\/button>/);
+  assert.match(html,/<input [^>]*id="lnStudentSearch"[^>]*oninput="renderStudents\(\)"/);
+  assert.equal(f.context.lnStudentSearchWrap.style.display,'flex');
+  assert.equal(f.context.studentCallWrap.style.display,'none');
+  assert.match(f.context.studentSectionTitle.textContent,/Licencias · Búsqueda en todos los años/);
+  assert.match(f.body.innerHTML,/onclick="editStudent\(4\)"/);
+  assert.equal((f.body.innerHTML.match(/onclick="editStudent/g)||[]).length,1);
+ });
  test(`${file}: search is wired to input, with visible label`,()=>{
   assert.match(html,/<label for="perStudentSearch">Buscar alumno por nombre o apellidos<\/label>/);
   assert.match(html,/<input [^>]*id="perStudentSearch"[^>]*oninput="renderStudents\(\)"/);
