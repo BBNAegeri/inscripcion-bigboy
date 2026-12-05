@@ -1,4 +1,4 @@
-import { courses, designCss, formatDate, renderMail, sender } from './supabase/functions/_shared/publicidad.mjs';
+import { courses, designCss, formatDate, renderMail, sender } from './supabase/functions/_shared/publicidad.mjs?v=20261205-3';
 
 const element = (id) => document.getElementById('publicidad' + id);
 const model = element('Modelo').attachShadow({ mode: 'open' });
