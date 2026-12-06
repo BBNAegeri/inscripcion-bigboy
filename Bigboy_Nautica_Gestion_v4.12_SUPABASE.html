@@ -152,7 +152,7 @@
     </div>
   </form>
 </dialog>
-<dialog id="studentDialog"><div class="modal"><h2 id="modalTitle">Formulario de matrícula</h2><div class="grid"><div class="field full"><label>Nombre y apellidos</label><div class="note">Escribir nombre y apellidos exactamente como aparecen en el DNI/NIE/Pasaporte. En nombres extranjeros no inventar un segundo apellido.</div><input id="name"/></div><div class="field"><label>Tipo documento</label><select id="doctype"><option>DNI</option><option>NIE</option><option>Pasaporte</option></select></div><div class="field"><label>Número</label><input id="doc"/></div><div class="field"><label>Teléfono</label><input id="phone" placeholder="Ej. 677875042"/></div><div class="field"><label>Email</label><input id="email" type="email"/></div><div class="field"><label>Curso</label><select id="course"><option>LN</option><option>PNB</option><option>PER</option><option>PY</option><option>CY</option></select></div><div class="field"><label>Año</label><input id="year" max="2100" min="2020" type="number"/></div><div class="field" id="callField"><label>Convocatoria</label><select id="call"><option value="">— Seleccionar —</option><option>Marzo</option><option>Julio</option><option>Septiembre</option><option>Diciembre</option></select></div><div class="field"><label>Estado expediente</label><select id="status"><option>Completo</option><option>Pendiente</option><option>Revisar</option></select></div>
+<dialog id="studentDialog"><div class="modal"><h2 id="modalTitle">Formulario de matrícula</h2><div class="grid"><div class="field full"><label>Nombre y apellidos</label><div class="note">Escribir nombre y apellidos exactamente como aparecen en el DNI/NIE/Pasaporte. En nombres extranjeros no inventar un segundo apellido.</div><input id="name"/></div><div class="field"><label for="doctype">Tipo de documento</label><select id="doctype" onchange="this.dataset.manual = this.value"><option value="">— Seleccionar —</option><option>DNI</option><option>NIE</option><option>Pasaporte</option></select></div><div class="field"><label>Número</label><input id="doc" oninput="if (!doctype.dataset.manual) doctype.value = studentDocumentType('', this.value)"/></div><div class="field"><label>Teléfono</label><input id="phone" placeholder="Ej. 677875042"/></div><div class="field"><label>Email</label><input id="email" type="email"/></div><div class="field"><label>Curso</label><select id="course"><option>LN</option><option>PNB</option><option>PER</option><option>PY</option><option>CY</option></select></div><div class="field"><label>Año</label><input id="year" max="2100" min="2020" type="number"/></div><div class="field" id="callField"><label>Convocatoria</label><select id="call"><option value="">— Seleccionar —</option><option>Marzo</option><option>Julio</option><option>Septiembre</option><option>Diciembre</option></select></div><div class="field"><label>Estado expediente</label><select id="status"><option>Completo</option><option>Pendiente</option><option>Revisar</option></select></div>
 <div class="coursebox" id="perBox"><b>Modalidad PER</b><select id="perOption" onchange="setCoursePrice('PER')"><option value="">— Seleccionar —</option><option value="290">Teoría — 290 €</option><option value="275">Prácticas de motor — 275 €</option><option value="275">Prácticas de vela — 275 €</option><option value="195">Radiocomunicaciones — 195 €</option><option value="300">Ampliación de PER — 300 €</option><option value="1230">PER completo — 1.230 €</option><option value="500">Prácticas motor y vela — 500 €</option><option value="685">Prácticas motor, vela y radio — 685 €</option><option value="699">PER motor con teoría y radio — 699 €</option><option value="952">PER teoría + radio + motor + vela — 952 €</option></select><div class="price" id="perText">0 €</div></div>
 <div class="coursebox" id="pyBox"><b>Modalidad PY</b><select id="pyOption" onchange="setCoursePrice('PY')"><option value="">— Seleccionar —</option><option value="1070">PY completo — 1.070 €</option><option value="380">PY teoría — 380 €</option><option value="690">Prácticas PY — 690 €</option></select><div class="price" id="pyText">0 €</div></div>
 <div class="coursebox" id="cyBox"><b>Modalidad CY</b><select id="cyOption" onchange="setCoursePrice('CY')"><option value="">— Seleccionar —</option><option value="1120">CY completo — 1.120 €</option><option value="430">Teoría CY — 430 €</option><option value="690">Prácticas CY — 690 €</option></select><div class="price" id="cyText">0 €</div></div>
@@ -215,12 +215,12 @@ copyEnrollmentLink.addEventListener('click', async () => {
     window.prompt('Copia el enlace de matrícula', url);
   }
 });
-function mapStudent(r){return {id:r.id,name:r.nombre,doctype:r.tipo_documento||'DNI',doc:r.documento,phone:r.telefono||'',email:r.email||'',course:r.curso,year:r.anio,call:r.convocatoria||'',status:r.estado_expediente||'Pendiente',price:+r.precio||0,paid:+r.pagado||0,emailPromo:!!r.autorizacion_email,waPromo:!!r.autorizacion_whatsapp,obs:r.observaciones||'',option:r.modalidad||'',active:r.activo!==false}}
+function mapStudent(r){return {id:r.id,name:r.nombre,doctype:studentDocumentType(r.tipo_documento,r.documento),doc:r.documento,phone:r.telefono||'',email:r.email||'',course:r.curso,year:r.anio,call:r.convocatoria||'',status:r.estado_expediente||'Pendiente',price:+r.precio||0,paid:+r.pagado||0,emailPromo:!!r.autorizacion_email,waPromo:!!r.autorizacion_whatsapp,obs:r.observaciones||'',option:r.modalidad||'',active:r.activo!==false}}
 async function loadStudents(){syncState.textContent='Base central: sincronizando…';try{const rows=await api('/rest/v1/alumnos?select=*&activo=eq.true&order=created_at.desc');students=(rows||[]).map(mapStudent);accountingLoaded=true}catch(e){console.error('alumnos',e);syncState.textContent='Error cargando alumnos';return}try{practices=await api('/rest/v1/practicas?select=*&order=fecha.asc')||[]}catch(e){console.warn('practicas',e);practices=[]}try{practiceConfig=await api('/rest/v1/practicas_config?select=*&activo=eq.true&order=orden.asc')||[]}catch(e){console.warn('practicas_config',e);practiceConfig=[]}try{
  const lr=await api('/rest/v1/licencias_navegacion?select=*&order=fecha.desc')||[];
  const links=await api('/rest/v1/licencia_alumnos?select=*&order=id.asc')||[];
  licenses=lr.map(x=>({id:x.id,date:x.fecha,price:x.precio==null?125:+x.precio,obs:x.observaciones||'',finished:!!x.finalizada,printed:!!x.licencias_impresas,
- students:links.filter(z=>z.licencia_id===x.id).map(z=>{const a=students.find(st=>st.id===z.alumno_id);return a?{id:a.id,name:a.name,doc:a.doc,phone:a.phone,email:a.email,paid:!!z.pagado,reviewSent:!!z.resena_enviada,waPromo:a.waPromo,emailPromo:a.emailPromo}:null}).filter(Boolean)}));
+ students:links.filter(z=>z.licencia_id===x.id).map(z=>{const a=students.find(st=>st.id===z.alumno_id);return a?{id:a.id,name:a.name,doc:a.doc,doctype:a.doctype,phone:a.phone,email:a.email,paid:!!z.pagado,reviewSent:!!z.resena_enviada,waPromo:a.waPromo,emailPromo:a.emailPromo}:null}).filter(Boolean)}));
 }catch(e){console.warn('licencias',e);licenses=[]}syncState.textContent='Base central: sincronizada ✓';logoutBtn.style.display='inline-block';renderAll()}
 
 const REVIEW='https://g.page/r/CQ63_MI3zXA8EBM/review';
@@ -231,8 +231,8 @@ let accountingLoaded=false;let students=[];let practices=[];let practiceConfig=[
 const eur=n=>(+n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR'});const badge=s=>`<span class="badge ${s==='Completo'?'green':s==='Pendiente'?'orange':'red'}">${s}</span>`;
 function toggleCourse(){let c=course.value;perBox.classList.toggle('show',c==='PER');pyBox.classList.toggle('show',c==='PY');cyBox.classList.toggle('show',c==='CY');callField.style.display=['PER','PY','CY'].includes(c)?'flex':'none'}course.onchange=toggleCourse;
 function setCoursePrice(k){let s=k==='PER'?perOption:k==='PY'?pyOption:cyOption,t=k==='PER'?perText:k==='PY'?pyText:cyText;price.value=+s.value||0;t.textContent=eur(price.value);paidFull.checked=false}
-function openStudent(){studentDialog.dataset.studentId='';modalTitle.textContent='Formulario de matrícula';studentSave.textContent='Guardar matrícula';['name','doc','phone','email','obs'].forEach(x=>document.getElementById(x).value='');doctype.value='DNI';course.value='LN';year.value=new Date().getFullYear();call.value='';status.value='Pendiente';price.value=0;paid.value=0;paidFull.checked=emailPromo.checked=waPromo.checked=false;perOption.selectedIndex=pyOption.selectedIndex=cyOption.selectedIndex=0;toggleCourse();studentDialog.showModal()}
-function editStudent(i){let s=students[i];if(!s)return alert('Actualiza la lista de alumnos.');studentDialog.dataset.studentId=s.id;modalTitle.textContent='Editar alumno';studentSave.textContent='Guardar cambios';document.getElementById('name').value=s.name||'';doctype.value=s.doctype||'DNI';doc.value=s.doc||'';phone.value=s.phone||'';email.value=s.email||'';course.value=s.course;year.value=s.year||new Date().getFullYear();call.value=s.call||'';status.value=s.status||'Completo';price.value=s.price||0;paid.value=s.paid||0;paidFull.checked=(+s.price>0&&+s.paid>=+s.price);emailPromo.checked=!!s.emailPromo;waPromo.checked=!!s.waPromo;obs.value=s.obs||'';perOption.selectedIndex=pyOption.selectedIndex=cyOption.selectedIndex=0;toggleCourse();let sel=s.course==='PER'?perOption:s.course==='PY'?pyOption:s.course==='CY'?cyOption:null;if(sel&&s.option){for(let j=0;j<sel.options.length;j++)if(sel.options[j].text.split(' — ')[0]===s.option){sel.selectedIndex=j;break}}studentDialog.showModal()}
+function openStudent(){studentDialog.dataset.studentId='';modalTitle.textContent='Formulario de matrícula';studentSave.textContent='Guardar matrícula';['name','doc','phone','email','obs'].forEach(x=>document.getElementById(x).value='');doctype.value='';doctype.dataset.manual='';course.value='LN';year.value=new Date().getFullYear();call.value='';status.value='Pendiente';price.value=0;paid.value=0;paidFull.checked=emailPromo.checked=waPromo.checked=false;perOption.selectedIndex=pyOption.selectedIndex=cyOption.selectedIndex=0;toggleCourse();studentDialog.showModal()}
+function editStudent(i){let s=students[i];if(!s)return alert('Actualiza la lista de alumnos.');studentDialog.dataset.studentId=s.id;modalTitle.textContent='Editar alumno';studentSave.textContent='Guardar cambios';document.getElementById('name').value=s.name||'';doctype.value=s.doctype;doctype.dataset.manual=s.doctype;doc.value=s.doc||'';phone.value=s.phone||'';email.value=s.email||'';course.value=s.course;year.value=s.year||new Date().getFullYear();call.value=s.call||'';status.value=s.status||'Completo';price.value=s.price||0;paid.value=s.paid||0;paidFull.checked=(+s.price>0&&+s.paid>=+s.price);emailPromo.checked=!!s.emailPromo;waPromo.checked=!!s.waPromo;obs.value=s.obs||'';perOption.selectedIndex=pyOption.selectedIndex=cyOption.selectedIndex=0;toggleCourse();let sel=s.course==='PER'?perOption:s.course==='PY'?pyOption:s.course==='CY'?cyOption:null;if(sel&&s.option){for(let j=0;j<sel.options.length;j++)if(sel.options[j].text.split(' — ')[0]===s.option){sel.selectedIndex=j;break}}studentDialog.showModal()}
 async function saveStudent(){
   if(studentSave.disabled)return;
   const id=studentDialog.dataset.studentId;
@@ -253,6 +253,7 @@ async function saveStudent(){
   };
   if(!keepOption)Object.assign(data,{modalidad:option,conceptos:option});
   if(!data.nombre||!data.documento)return alert('Nombre y documento son obligatorios');
+  if(!data.tipo_documento){doctype.focus();return alert('Selecciona DNI, NIE o Pasaporte en la ficha del alumno.');}
   if(!year.checkValidity()||!data.anio)return alert('Indica un año válido');
   if(sel&&!data.convocatoria&&(!existing||existing.course!==c||existing.call))return alert('Selecciona la convocatoria');
   studentSave.disabled=true;
@@ -429,11 +430,26 @@ function spanishDate(iso){
 }
 function xmlEsc(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
 function escapeHtml(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');}
+function studentDocumentType(savedType,documentNumber){
+ const type=String(savedType??'').trim().toUpperCase();
+ if(type==='DNI'||type==='NIE')return type;
+ if(type==='PASAPORTE'||type==='PASSPORT')return 'Pasaporte';
+ const number=String(documentNumber??'').toUpperCase().replace(/[\s.-]/g,'');
+ if(/^[XYZ]\d{7}[A-Z]$/.test(number))return 'NIE';
+ if(/^\d{7,8}[A-Z]$/.test(number))return 'DNI';
+ return '';
+}
+function licenseDocumentType(student){
+ const type=studentDocumentType(student.doctype,student.doc);
+ return type==='Pasaporte'?'pasaporte':type;
+}
 function chooseBoatAndPrint(i){
  let l=licenses[i];
  if(!l.students.length)return alert('Esta licencia todavía no tiene alumnos.');
  if(l.students.some(x=>!x.name||!x.doc))return alert('Faltan nombre o documento en algún alumno.');
  if(l.students.length>10)return alert('La plantilla admite un máximo de 10 alumnos por hoja.');
+ const missingType=l.students.find(st=>!licenseDocumentType(st));
+ if(missingType)return alert('Selecciona el tipo de documento en la ficha de '+missingType.name+' antes de generar el Word.');
  const box=document.createElement('div');
  box.innerHTML=`<div style="position:fixed;inset:0;background:#06293a99;z-index:9998"></div>
  <div style="position:fixed;z-index:9999;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,470px);background:#fff;border-radius:14px;padding:22px;box-shadow:0 20px 70px #0005">
@@ -442,7 +458,7 @@ function chooseBoatAndPrint(i){
  <div class="note" style="margin-top:12px"><b>Comprueba antes de imprimir</b><br>Los nombres deben coincidir exactamente con el DNI/NIE/Pasaporte.</div>
  <div style="max-height:260px;overflow:auto;margin-top:12px;border:1px solid #d7e2e8;border-radius:10px">
  <table style="margin:0"><thead><tr><th>Alumno</th><th>Documento</th></tr></thead><tbody>
- ${l.students.map(st=>`<tr><td>${escapeHtml(String(st.name||'').toUpperCase())}</td><td>${escapeHtml(String(st.doc||'').toUpperCase())}</td></tr>`).join('')}
+ ${l.students.map(st=>`<tr><td>${escapeHtml(String(st.name||'').toUpperCase())}</td><td>${escapeHtml(licenseDocumentType(st)+' '+String(st.doc||'').toUpperCase())}</td></tr>`).join('')}
  </tbody></table></div>
  <div class="actions"><button class="btn secondary" id="boatCancel">Cancelar</button><button class="btn" id="boatGenerate">Generar Word</button></div></div>`;
  document.body.appendChild(box);
@@ -453,15 +469,19 @@ function renderLicenseDocument(template,license,boat){
  const body=template.match(/(<w:body>)([\s\S]+?)(<w:sectPr\b[\s\S]*?<\/w:body>)/);
  if(!body)throw new Error('La plantilla de licencias no es válida.');
  const date=spanishDate(license.date);
+ const pageTemplate=body[2].replace('con DNI/NIE/pasaporte {{DOCUMENTO}}','con {{TIPO_DOCUMENTO}} {{DOCUMENTO}}');
  const pages=license.students.map(student=>{
+  const type=licenseDocumentType(student);
+  if(!type)throw new Error('Falta el tipo de documento de '+student.name+'.');
   const values={
+   TIPO_DOCUMENTO:type,
    ALUMNO:String(student.name).toUpperCase(),
    DOCUMENTO:String(student.doc).toUpperCase(),
    BARCO:boat.name,
    MATRICULA:boat.reg,
    FECHA:date
   };
-  return body[2].replace(/\{\{(\w+)\}\}/g,(_,field)=>xmlEsc(values[field]));
+  return pageTemplate.replace(/\{\{(\w+)\}\}/g,(_,field)=>xmlEsc(values[field]));
  });
  const pageBreak='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
  return template.replace(body[0],()=>body[1]+pages.join(pageBreak)+body[3]);
