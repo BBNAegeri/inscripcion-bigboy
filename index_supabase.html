@@ -55,20 +55,22 @@ button{width:100%;border:0;border-radius:12px;background:var(--blue);color:#fff;
 <div class="choice" data-title="CY">Capitán de Yate</div>
 </div></div>
 
-<div class="section" id="conv"><h2>3. Convocatoria</h2>
-<select id="convsel"><option>Marzo</option><option>Julio</option><option>Septiembre</option><option>Diciembre</option></select></div>
-
-<div class="section"><h2 id="modtitle">4. Modalidad</h2>
+<div class="section"><h2 id="modtitle">3. Modalidad</h2>
 <label>¿Cómo quieres elegir?</label>
 <select id="modtype"><option value="">Selecciona una opción</option><option value="desglose">Desglose de precios</option><option value="paquetes">Paquetes descuento</option></select>
 <div id="options" style="margin-top:10px"></div></div>
 
-<div class="section"><h2>5. Forma de pago</h2>
+<div class="section hidden" id="conv"><h2>4. Convocatoria</h2>
+<label for="convsel">Convocatoria de examen</label>
+<select id="convsel" disabled><option value="">Selecciona un mes</option></select></div>
+
+<div class="section"><h2 id="paymentTitle">4. Forma de pago</h2>
 <p style="font-size:13px;line-height:1.5;color:#526a79;margin:0">El pago podrá realizarse mediante tarjeta, transferencia bancaria o en efectivo el primer día de clase/prácticas.</p></div>
 
 <div class="section summary"><strong>Resumen de inscripción</strong>
 <div class="summary-row"><span>Titulación</span><span id="sumtitle">PNB</span></div>
-<div class="summary-row" id="sumconvrow"><span>Convocatoria</span><span id="sumconv">Marzo</span></div>
+<div class="summary-row"><span>Año de matrícula</span><span id="sumyear"></span></div>
+<div class="summary-row hidden" id="sumconvrow"><span>Convocatoria</span><span id="sumconv">—</span></div>
 <div class="summary-row"><span>Modalidad</span><span id="summod">—</span></div>
 <div class="summary-row total"><span>TOTAL</span><span id="sumprice">0 €</span></div></div>
 
@@ -93,8 +95,31 @@ PER:{
 PY:{desglose:[["Teoría PY","380 €"],["Prácticas PY","690 €"]],paquetes:[["PY completo","1.070 €"]]},
 CY:{desglose:[["Teoría CY","430 €"],["Prácticas CY","690 €"]],paquetes:[["CY completo","1.120 €"]]}
 };
+// Campaña activa de la escuela, independiente del reloj del dispositivo.
+const CAMPAIGN = {year:2027, months:["Abril","Junio","Septiembre","Diciembre"]};
+const EXAM_COURSES = new Set(["PER","PY","CY"]);
 let title="PNB";
+let selectedConcepts=[];
+const examSelect=document.getElementById("convsel");
+document.getElementById("sumyear").textContent=CAMPAIGN.year;
+CAMPAIGN.months.forEach(month=>examSelect.add(new Option(month,month)));
+function needsExamSession(){
+ return EXAM_COURSES.has(title) && selectedConcepts.some(name=>/\bteoría\b/i.test(name) || name===title+" completo");
+}
+function syncExamSession(){
+ const needed=needsExamSession();
+ document.getElementById("conv").classList.toggle("hidden",!needed);
+ document.getElementById("sumconvrow").classList.toggle("hidden",!needed);
+ document.getElementById("paymentTitle").textContent=(needed?"5.":"4.")+" Forma de pago";
+ examSelect.disabled=!needed;
+ document.getElementById("sumconv").textContent=needed && examSelect.value ? examSelect.value+" "+CAMPAIGN.year : "—";
+}
+function setSelectedConcepts(names){
+ selectedConcepts=names;
+ syncExamSession();
+}
 function render(){
+ setSelectedConcepts([]);
  const box=document.getElementById("options"); box.innerHTML="";
  const type=document.getElementById("modtype").value;
  if(title==="LN"){
@@ -126,21 +151,22 @@ function render(){
 function euroToNumber(p){return parseFloat(String(p).replace(/[^0-9,.-]/g,"").replace(".","").replace(",","."))||0}
 function updateMultiSummary(selected){
  const names=[...selected.keys()];
+ setSelectedConcepts(names);
  const total=[...selected.values()].reduce((s,p)=>s+euroToNumber(p),0);
  document.getElementById("summod").textContent=names.length?names.join(" + "):"—";
  document.getElementById("sumprice").textContent=names.length?total.toLocaleString("es-ES",{minimumFractionDigits:0,maximumFractionDigits:2})+" €":"0 €";
 }
-function selectMod(n,p){document.getElementById("summod").textContent=n;document.getElementById("sumprice").textContent=p}
+function selectMod(n,p){setSelectedConcepts([n]);document.getElementById("summod").textContent=n;document.getElementById("sumprice").textContent=p}
 document.getElementById("modtype").onchange=render;
 document.querySelectorAll(".choice").forEach(el=>el.onclick=()=>{
  document.querySelectorAll(".choice").forEach(c=>c.classList.remove("active"));el.classList.add("active");title=el.dataset.title;
  document.getElementById("sumtitle").textContent=el.textContent;
  document.getElementById("modtype").value="";
- const hasConv=["PER","PY","CY"].includes(title); document.getElementById("conv").classList.toggle("hidden",!hasConv);document.getElementById("sumconvrow").classList.toggle("hidden",!hasConv);
+ examSelect.value="";
  render();
 });
-document.getElementById("convsel").onchange=e=>document.getElementById("sumconv").textContent=e.target.value;
-document.getElementById("conv").classList.add("hidden");document.getElementById("sumconvrow").classList.add("hidden");render();
+examSelect.onchange=syncExamSession;
+render();
 
 function priceNumber(){return euroToNumber(document.getElementById("sumprice").textContent)}
 const SUPABASE_URL='https://psqujdaukraggunpqksh.supabase.co';
@@ -173,6 +199,8 @@ function validateEnrollment(){
    const modalidad=summod.textContent.trim(),precio=priceNumber();
    if(modtype.value&&(modalidad==='—'||!precio)){options.classList.add('error-field');errors.push({id:'options',msg:'Selecciona al menos una modalidad o concepto.'})}
  }
+ if(needsExamSession() && !CAMPAIGN.months.includes(examSelect.value))
+   addFieldError('convsel','Selecciona la convocatoria de examen.',errors);
  if(!privacy.checked)addFieldError('privacy','Debes aceptar la política de protección de datos.',errors);
  if(errors.length){
    const box=document.getElementById('formErrors');
@@ -189,7 +217,7 @@ async function sendEnrollment(){
  const first=firstname.value.trim(),s1=surname1.value.trim(),s2=surname2.value.trim();
  const documento=doc.value.trim().toUpperCase(),telefono=phone.value.trim(),mail=email.value.trim();
  const modalidad=summod.textContent.trim(),precio=priceNumber();
- const row={nombre:[first,s1,s2].filter(Boolean).join(' '),tipo_documento:doctype.value,documento,telefono,email:mail,curso:title,anio:new Date().getFullYear(),convocatoria:['PER','PY','CY'].includes(title)?convsel.value:null,modalidad,conceptos:modalidad,precio,pagado:0,estado_pago:'Pendiente',estado_expediente:'Pendiente',documentacion_completa:false,practicas_completas:false,observaciones:'Inscripción recibida desde la web',autorizacion_email:promo.checked,autorizacion_whatsapp:promo.checked};
+ const row={nombre:[first,s1,s2].filter(Boolean).join(' '),tipo_documento:doctype.value,documento,telefono,email:mail,curso:title,anio:CAMPAIGN.year,convocatoria:needsExamSession()?examSelect.value:null,modalidad,conceptos:modalidad,precio,pagado:0,estado_pago:'Pendiente',estado_expediente:'Pendiente',documentacion_completa:false,practicas_completas:false,observaciones:'Inscripción recibida desde la web',autorizacion_email:promo.checked,autorizacion_whatsapp:promo.checked};
  btn.disabled=true;btn.textContent='ENVIANDO…';
  try{
    const r=await fetch(SUPABASE_URL+'/rest/v1/alumnos',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify(row)});
