@@ -380,7 +380,7 @@ async function saveLicenseStudent(){
  try{
   await api('/rest/v1/licencia_alumnos','POST',{
    licencia_id:license.id,alumno_id:student.id,
-   pagado:(+student.paid||0)>=(+student.price||125),resena_enviada:false
+   pagado:(+student.paid||0)>=licenseStudentPrice(student,license),resena_enviada:false
   },'return=minimal');
   addLicStudentDialog.close();
   await loadStudents();
@@ -527,16 +527,22 @@ function fillYears(){
   });
 }
 function accountingPrice(s){return +s.price||((s.course==='PER'&&+s.year===2026)?787.55:0)}
+function licenseStudentPrice(student,license){
+  return +student.price>0 ? +student.price : +(license.price??125);
+}
 function accountingRows(){
   const rows=students.filter(s=>s.course!=='LN');
   const byId=new Map(students.map(s=>[s.id,s]));
-  const licensePrice=125;
-  for(const license of licenses.filter(l=>l.finished)){
+  for(const license of licenses){
     for(const entry of license.students){
       const student=byId.get(entry.id);
-      if(!student)continue;
+      if(!student||student.course!=='LN')continue;
+      // Reabrir una licencia no deshace un cobro ya confirmado.
+      if(!license.finished && !entry.paid)continue;
+      const price=licenseStudentPrice(student,license);
+      const paid=Math.max(+student.paid||0,entry.paid?price:0);
       rows.push({name:student.name,course:'LN',year:license.date.slice(0,4),date:license.date,
-        price:licensePrice,paid:student.paid||(entry.paid?licensePrice:0)});
+        price,paid});
     }
   }
   return rows;
